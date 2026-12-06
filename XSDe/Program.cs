@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<IActionExecutor, ActionExecutor>();
 builder.Services.AddSingleton<IMappingService, JustAHardcodedListMappingService>();
 builder.Services.AddSingleton<IInputDriver, XInputDriver>();

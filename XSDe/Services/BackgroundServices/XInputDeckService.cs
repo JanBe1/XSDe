@@ -21,7 +21,8 @@ namespace XSDe.Services.BackgroundServices
         IInputDriver driver, 
         IMappingService mappingService, 
         IActionExecutor actionExecutor,
-        ILogger<XInputDeckService> logger) : BackgroundService
+        ILogger<XInputDeckService> logger,
+        TimeProvider timeProvider) : BackgroundService
     {
         /// <summary>
         /// Around 60Hz polling rate for XInput, which is approximately every 16 milliseconds.
@@ -131,7 +132,7 @@ namespace XSDe.Services.BackgroundServices
 
             foreach (var button in newlyPressed)
             {
-                _buttonPressTimestamps[button] = Environment.TickCount64;
+                _buttonPressTimestamps[button] = timeProvider.GetTimestamp();
             }
 
             var newlyReleased = _previousSnapshot.PressedButtons
@@ -139,13 +140,13 @@ namespace XSDe.Services.BackgroundServices
 
             foreach (var button in newlyReleased)
             {
-                if (_buttonPressTimestamps.TryGetValue(button, out var pressTimeTicks))
+                if (_buttonPressTimestamps.TryGetValue(button, out var pressTimestamp))
                 {
-                    var duration = Environment.TickCount64 - pressTimeTicks;
+                    var duration = timeProvider.GetElapsedTime(pressTimestamp);
 
                     // Fetch short-press default to check its threshold duration
                     var baseMapping = mappingService.GetMapping(button, isLongPress: false);
-                    int threshold = baseMapping?.LongPressMilliseconds ?? 600;
+                    var threshold = TimeSpan.FromMilliseconds(baseMapping?.LongPressMilliseconds ?? 600);
 
                     bool isLongPress = duration >= threshold;
                     var mapping = mappingService.GetMapping(button, isLongPress: isLongPress);
