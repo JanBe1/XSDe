@@ -111,7 +111,7 @@ namespace XSDe.Services.BackgroundServices
         {
             if (_controllerSnapshot is null || _previousSnapshot is null) return;
 
-            if (_previousSnapshot.IsConnected && !_controllerSnapshot.IsConnected)
+            if (!_controllerSnapshot.IsConnected)
             {
                 if (_previousSnapshot.IsConnected)
                 {
