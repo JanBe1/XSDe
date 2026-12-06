@@ -1,0 +1,89 @@
+﻿using XSDe.Models.Enums;
+using XSDe.Models.Records;
+using System.Collections.Frozen;
+
+namespace XSDe.Services.ButtonHandlingServices
+{
+    public class ButtonEventDetector (TimeProvider timeProvider,
+        ILogger<ButtonEventDetector> logger)
+    {
+        /// <summary>
+        /// Hold duration at or above which a press is reported as a long press.
+        /// </summary>
+        private static readonly TimeSpan LongPressThreshold = TimeSpan.FromMilliseconds(600);
+
+        /// <summary>
+        /// previous snapshot.
+        /// </summary>
+        private ControllerSnapshot? _previousSnapshot;
+
+        /// <summary>
+        /// Stores the timestamps of button presses to detect long presses and other input patterns.
+        /// </summary>
+        private Dictionary<XButton, long> _buttonPressTimestamps = new();
+
+        /// <summary>
+        /// Processes the controller snapshot and sends the input to the deck.
+        /// </summary>
+        /// <param name="stoppingToken">
+        ///  The Cancellation token.
+        /// </param>
+        public IReadOnlyList<ButtonEvent> Process(ControllerSnapshot currentSnapshot)
+        {
+            List<ButtonEvent> buttonEvents = new();
+
+            try
+            {
+                if (currentSnapshot is null) return buttonEvents;
+
+                if (!currentSnapshot.IsConnected)
+                {
+                    if (_previousSnapshot.IsConnected)
+                    {
+                        logger.LogWarning("Controller disconnected");
+                        _buttonPressTimestamps.Clear();
+                    }
+                    return buttonEvents;
+                }
+
+                if (!_previousSnapshot.IsConnected)
+                {
+                    logger.LogInformation("Controller connected");
+                }
+
+                var newlyPressed = currentSnapshot.PressedButtons
+                    .Except(_previousSnapshot.PressedButtons);
+
+                foreach (var button in newlyPressed)
+                {
+                    _buttonPressTimestamps[button] = timeProvider.GetTimestamp();
+                }
+
+                var newlyReleased = _previousSnapshot.PressedButtons
+                   .Except(currentSnapshot.PressedButtons);
+
+                foreach (var button in newlyReleased)
+                {
+                    if (_buttonPressTimestamps.TryGetValue(button, out var pressTimestamp))
+                    {
+                        var duration = timeProvider.GetElapsedTime(pressTimestamp);
+
+
+                        bool isLongPress = duration >= LongPressThreshold;
+
+                        buttonEvents.Add(new ButtonEvent(button, FrozenSet<XButton>.Empty, isLongPress ? PressKind.LongPress : PressKind.ShortPress));
+
+                        _buttonPressTimestamps.Remove(button);
+                    }
+                }
+
+                return buttonEvents;
+            }
+            finally
+            {
+                _previousSnapshot = currentSnapshot;
+            }
+        }
+
+    }
+}

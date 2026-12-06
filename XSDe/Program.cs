@@ -1,5 +1,6 @@
 using XSDe.Components;
 using XSDe.Services.BackgroundServices;
+using XSDe.Services.ButtonHandlingServices;
 using XSDe.Services.ButtonMappingServices;
 using XSDe.Services.Executors;
 using XSDe.Services.InputDrivers;
@@ -11,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddSingleton<ButtonEventDetector>();
 builder.Services.AddSingleton<IActionExecutor, ActionExecutor>();
 builder.Services.AddSingleton<IMappingService, JustAHardcodedListMappingService>();
 builder.Services.AddSingleton<IInputDriver, XInputDriver>();
