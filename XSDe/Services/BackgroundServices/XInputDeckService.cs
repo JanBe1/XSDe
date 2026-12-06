@@ -2,6 +2,7 @@
 using XSDe.Models;
 using XSDe.Models.Enums;
 using XSDe.Models.Records;
+using XSDe.Services.ButtonHandlingServices;
 using XSDe.Services.ButtonMappingServices;
 using XSDe.Services.Executors;
 using XSDe.Services.InputDrivers.Interfaces;
@@ -22,7 +23,7 @@ namespace XSDe.Services.BackgroundServices
         IMappingService mappingService, 
         IActionExecutor actionExecutor,
         ILogger<XInputDeckService> logger,
-        TimeProvider timeProvider) : BackgroundService
+        ButtonEventDetector buttonEventDetector) : BackgroundService
     {
         /// <summary>
         /// Around 60Hz polling rate for XInput, which is approximately every 16 milliseconds.
@@ -34,21 +35,6 @@ namespace XSDe.Services.BackgroundServices
         /// This helps to avoid flooding the logs with warnings if the controller is disconnected or not responding.
         /// </summary>
         private const int MaxConsecutivePollFailuresBeforeWarning = 60;
-
-        /// <summary>
-        /// Stores the previous controller snapshot to detect changes in input state.
-        /// </summary>
-        private ControllerSnapshot? _previousSnapshot;
-
-        /// <summary>
-        /// Stores the current controller snapshot to process input state.
-        /// </summary>
-        private ControllerSnapshot? _controllerSnapshot;
-
-        /// <summary>
-        /// Stores the timestamps of button presses to detect long presses and other input patterns.
-        /// </summary>
-        private Dictionary<XButton, long> _buttonPressTimestamps = new();
 
         /// <summary>
         /// Counts the number of consecutive poll failures to determine when to log a warning about potential controller issues.
@@ -66,13 +52,25 @@ namespace XSDe.Services.BackgroundServices
             {
                 try
                 {
+
                     // Poll the driver for controller state
-                    _controllerSnapshot = driver.Poll();
+                    var buttonEvents = buttonEventDetector.Process(driver.Poll());
+
                     //for logging purposes
                     _consecutivePollFailures = 0;
-                    // Process the snapshot and send input to the deck
-                    ProcessSnapshot(stoppingToken);
-                    _previousSnapshot = _controllerSnapshot;
+
+                    foreach (var buttonEvent in buttonEvents)
+                    {
+                        var isLongPress = buttonEvent.PressKind == PressKind.LongPress;
+
+                        var mapping = mappingService.GetMapping(buttonEvent.Button, null, isLongPress);
+                        if (mapping is not null)
+                        {
+                            // Fire and forget non-blocking execution
+                            _ = actionExecutor.ExecuteAsync(mapping, stoppingToken);
+                        }
+                    }
+
                     // Wait for a short interval before polling again
                 }
                 catch (Exception ex)
@@ -99,66 +97,6 @@ namespace XSDe.Services.BackgroundServices
                     break;
                 }
 
-            }
-        }
-
-        /// <summary>
-        /// Processes the controller snapshot and sends the input to the deck.
-        /// </summary>
-        /// <param name="stoppingToken">
-        ///  The Cancellation token.
-        /// </param>
-        private void ProcessSnapshot(CancellationToken stoppingToken)
-        {
-            if (_controllerSnapshot is null || _previousSnapshot is null) return;
-
-            if (!_controllerSnapshot.IsConnected)
-            {
-                if (_previousSnapshot.IsConnected)
-                {
-                    logger.LogWarning("Controller disconnected");
-                    _buttonPressTimestamps.Clear();
-                }
-                return;
-            }
-
-            if (!_previousSnapshot.IsConnected && _controllerSnapshot.IsConnected)
-            {
-                logger.LogInformation("Controller connected");
-            }
-
-            var newlyPressed = _controllerSnapshot.PressedButtons
-                .Except(_previousSnapshot.PressedButtons);
-
-            foreach (var button in newlyPressed)
-            {
-                _buttonPressTimestamps[button] = timeProvider.GetTimestamp();
-            }
-
-            var newlyReleased = _previousSnapshot.PressedButtons
-                .Except(_controllerSnapshot.PressedButtons);
-
-            foreach (var button in newlyReleased)
-            {
-                if (_buttonPressTimestamps.TryGetValue(button, out var pressTimestamp))
-                {
-                    var duration = timeProvider.GetElapsedTime(pressTimestamp);
-
-                    // Fetch short-press default to check its threshold duration
-                    var baseMapping = mappingService.GetMapping(button, isLongPress: false);
-                    var threshold = TimeSpan.FromMilliseconds(baseMapping?.LongPressMilliseconds ?? 600);
-
-                    bool isLongPress = duration >= threshold;
-                    var mapping = mappingService.GetMapping(button, isLongPress: isLongPress);
-
-                    if (mapping is not null)
-                    {
-                        // Fire and forget non-blocking execution
-                        _ = actionExecutor.ExecuteAsync(mapping, stoppingToken);
-                    }
-
-                    _buttonPressTimestamps.Remove(button);
-                }
             }
         }
     }

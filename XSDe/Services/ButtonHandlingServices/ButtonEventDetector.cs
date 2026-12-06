@@ -23,10 +23,10 @@ namespace XSDe.Services.ButtonHandlingServices
         private Dictionary<XButton, long> _buttonPressTimestamps = new();
 
         /// <summary>
-        /// Processes the controller snapshot and sends the input to the deck.
+        /// Compares the snapshot with the previous one and returns the button events it produced.
         /// </summary>
-        /// <param name="stoppingToken">
-        ///  The Cancellation token.
+        /// <param name="currentSnapshot">
+        ///  The current controller state.
         /// </param>
         public IReadOnlyList<ButtonEvent> Process(ControllerSnapshot currentSnapshot)
         {
@@ -34,7 +34,7 @@ namespace XSDe.Services.ButtonHandlingServices
 
             try
             {
-                if (currentSnapshot is null) return buttonEvents;
+                if (_previousSnapshot is null) return buttonEvents;
 
                 if (!currentSnapshot.IsConnected)
                 {
