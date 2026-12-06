@@ -92,7 +92,7 @@ namespace XSDe.Services.BackgroundServices
                 {
                     await Task.Delay(PollingIntervalMilliseconds, stoppingToken);
                 }
-                catch (TaskCanceledException)
+                catch (OperationCanceledException)
                 {
                     // The task was canceled, exit the loop
                     break;
