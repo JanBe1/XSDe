@@ -76,6 +76,7 @@ namespace XSDe.Services.BackgroundServices
                 }
                 catch (Exception ex)
                 {
+                    _consecutivePollFailures++;
                     if (_consecutivePollFailures == 1 
                         || _consecutivePollFailures % MaxConsecutivePollFailuresBeforeWarning == 0)
                     {
