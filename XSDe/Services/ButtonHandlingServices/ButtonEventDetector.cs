@@ -1,16 +1,20 @@
 ﻿using XSDe.Models.Enums;
 using XSDe.Models.Records;
 using System.Collections.Frozen;
+using XSDe.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace XSDe.Services.ButtonHandlingServices
 {
     public class ButtonEventDetector (TimeProvider timeProvider,
-        ILogger<ButtonEventDetector> logger)
+        ILogger<ButtonEventDetector> logger,
+        IOptions<InputOptions> inputOptions)
     {
+
         /// <summary>
-        /// Hold duration at or above which a press is reported as a long press.
+        /// The threshold duration for recognizing a long press.
         /// </summary>
-        private static readonly TimeSpan LongPressThreshold = TimeSpan.FromMilliseconds(600);
+        private readonly TimeSpan _longPressThreshold = inputOptions.Value.LongPressThreshold;
 
         /// <summary>
         /// previous snapshot.
@@ -68,8 +72,7 @@ namespace XSDe.Services.ButtonHandlingServices
                     {
                         var duration = timeProvider.GetElapsedTime(pressTimestamp);
 
-
-                        bool isLongPress = duration >= LongPressThreshold;
+                        bool isLongPress = duration >= _longPressThreshold;
 
                         buttonEvents.Add(new ButtonEvent(button, FrozenSet<XButton>.Empty, isLongPress ? PressKind.LongPress : PressKind.ShortPress));
 

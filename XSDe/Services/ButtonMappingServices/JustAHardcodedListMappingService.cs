@@ -80,7 +80,6 @@ namespace XSDe.Services.ButtonMappingServices
                     ActionType = ActionTypes.SystemCommand,
                     Parameter = "Mute",
                     IsLongPress = true,
-                    LongPressMilliseconds = 600,
                     DisplayName = "Mute System"
                 },
 

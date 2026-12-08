@@ -20,7 +20,6 @@ namespace XSDe.Tests.TestCases
                         ActionType = ActionTypes.AppLaunch,
                         Parameter = "spotify.exe",
                         IsLongPress = true,
-                        LongPressMilliseconds = 800,
                         DisplayName = "Launch Spotify"
                     }
                 ]
@@ -41,7 +40,6 @@ namespace XSDe.Tests.TestCases
             Assert.Equal(expected.ActionType, mapping.ActionType);
             Assert.Equal(expected.Parameter, mapping.Parameter);
             Assert.Equal(expected.IsLongPress, mapping.IsLongPress);
-            Assert.Equal(expected.LongPressMilliseconds, mapping.LongPressMilliseconds);
             Assert.Equal(expected.DisplayName, mapping.DisplayName);
         }
 

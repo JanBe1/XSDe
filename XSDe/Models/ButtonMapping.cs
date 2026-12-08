@@ -38,11 +38,6 @@ namespace XSDe.Models
         public bool IsLongPress { get; set; } = false;
 
         /// <summary>
-        /// Duration in milliseconds that defines a long press. If the button is held down for this duration or longer, it will be considered a long press.
-        /// </summary>
-        public int LongPressMilliseconds { get; set; } = 600;
-
-        /// <summary>
         /// Display name for the button mapping, used for UI representation.
         /// </summary>
         public string DisplayName { get; set; } = string.Empty;
