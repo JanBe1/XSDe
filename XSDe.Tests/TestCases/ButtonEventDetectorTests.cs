@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using XSDe.Configuration;
 using XSDe.Models.Enums;
 using XSDe.Models.Records;
 using XSDe.Services.ButtonHandlingServices;
@@ -17,7 +19,7 @@ namespace XSDe.Tests.TestCases
 
         public ButtonEventDetectorTests()
         {
-            _detector = new ButtonEventDetector(_clock, NullLogger<ButtonEventDetector>.Instance);
+            _detector = new ButtonEventDetector(_clock, NullLogger<ButtonEventDetector>.Instance, Options.Create(new InputOptions { LongPressThreshold = Threshold }));
         }
 
         [Fact]
@@ -145,6 +147,23 @@ namespace XSDe.Tests.TestCases
             var events = _detector.Process(Connected());
 
             Assert.Equal(PressKind.ShortPress, Assert.Single(events).PressKind);
+        }
+
+        // Characterization test of the pre-step-4 behavior: long press is reported on release.
+        // Expected to FAIL after step 4 (long press fires once the threshold is reached while held).
+        // When that happens, invert it (event while held, nothing on release) instead of deleting it.
+        [Fact]
+        public void LongPress_IsReportedOnRelease_NotWhileHeld()
+        {
+            _detector.Process(Connected());
+            _detector.Process(Connected(XButton.A));
+            _clock.Advance(AboveThreshold);
+
+            var whileHeld = _detector.Process(Connected(XButton.A));
+            var onRelease = _detector.Process(Connected());
+
+            Assert.Empty(whileHeld);
+            Assert.Equal(PressKind.LongPress, Assert.Single(onRelease).PressKind);
         }
 
         private static ControllerSnapshot Connected(params XButton[] pressed) => Snapshot(true, pressed);
